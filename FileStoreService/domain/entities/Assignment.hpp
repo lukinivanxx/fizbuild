@@ -7,12 +7,6 @@
 
 class Assignment {
 public:
-    Assignment(
-        AssignmentId id,
-        AssignmentName name,
-        DueDate dueDate,
-        BuildSystem buildSystem);
-
     const AssignmentId& id() const noexcept;
     const AssignmentName& name() const noexcept;
     const DueDate& dueDate() const noexcept;
@@ -21,6 +15,24 @@ public:
     bool isDeadlinePassed(SubmittedAt submittedAt) const noexcept;
 
 private:
+    Assignment(
+        AssignmentId id,
+        AssignmentName name,
+        DueDate dueDate,
+        BuildSystem buildSystem);
+
+    friend Assignment createAssignment(
+        AssignmentId id,
+        AssignmentName name,
+        DueDate dueDate,
+        BuildSystem buildSystem);
+
+    friend Assignment rehydrateAssignment(
+        AssignmentId id,
+        AssignmentName name,
+        DueDate dueDate,
+        BuildSystem buildSystem);
+
     AssignmentId id_;
     AssignmentName name_;
     DueDate dueDate_;
@@ -28,6 +40,12 @@ private:
 };
 
 Assignment createAssignment(
+    AssignmentId id,
+    AssignmentName name,
+    DueDate dueDate,
+    BuildSystem buildSystem);
+
+Assignment rehydrateAssignment(
     AssignmentId id,
     AssignmentName name,
     DueDate dueDate,
