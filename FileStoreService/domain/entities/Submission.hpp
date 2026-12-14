@@ -7,15 +7,6 @@
 
 class Submission {
 public:
-    // Factory for creating a brand-new submission against an existing Assignment
-    static Submission create(
-        SubmissionId id,
-        const Assignment& assignment,
-        StudentId studentId,
-        FileReference fileReference,
-        SubmittedAt submittedAt = SubmittedAt::now());
-
-    // Constructor for rehydrating an existing submission from persistence
     Submission(
         SubmissionId id,
         AssignmentId assignmentId,
@@ -39,3 +30,10 @@ private:
     SubmittedAt submittedAt_;
     bool isOnTime_;
 };
+
+Submission createSubmission(
+    SubmissionId id,
+    const Assignment& assignment,
+    StudentId studentId,
+    FileReference fileReference,
+    SubmittedAt submittedAt = SubmittedAt::now());

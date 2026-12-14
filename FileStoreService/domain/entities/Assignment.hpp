@@ -7,14 +7,6 @@
 
 class Assignment {
 public:
-    // Factory for creating a brand-new assignment (enforces future dueDate)
-    static Assignment create(
-        AssignmentId id,
-        AssignmentName name,
-        DueDate dueDate,
-        BuildSystem buildSystem);
-
-    // Constructor for rehydrating an existing assignment from persistence
     Assignment(
         AssignmentId id,
         AssignmentName name,
@@ -34,3 +26,9 @@ private:
     DueDate dueDate_;
     BuildSystem buildSystem_;
 };
+
+Assignment createAssignment(
+    AssignmentId id,
+    AssignmentName name,
+    DueDate dueDate,
+    BuildSystem buildSystem);

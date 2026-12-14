@@ -2,7 +2,7 @@
 
 #include <utility>
 
-Submission Submission::create(
+Submission createSubmission(
     SubmissionId id,
     const Assignment& assignment,
     StudentId studentId,

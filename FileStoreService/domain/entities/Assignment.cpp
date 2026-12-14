@@ -3,7 +3,7 @@
 #include <stdexcept>
 #include <utility>
 
-Assignment Assignment::create(
+Assignment createAssignment(
     AssignmentId id,
     AssignmentName name,
     DueDate dueDate,
