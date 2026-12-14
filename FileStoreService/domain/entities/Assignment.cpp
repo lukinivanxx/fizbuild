@@ -18,6 +18,18 @@ Assignment createAssignment(
         buildSystem);
 }
 
+Assignment rehydrateAssignment(
+    AssignmentId id,
+    AssignmentName name,
+    DueDate dueDate,
+    BuildSystem buildSystem) {
+    return Assignment(
+        std::move(id),
+        std::move(name),
+        dueDate,
+        buildSystem);
+}
+
 Assignment::Assignment(
     AssignmentId id,
     AssignmentName name,

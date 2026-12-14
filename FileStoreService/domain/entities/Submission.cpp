@@ -18,6 +18,22 @@ Submission createSubmission(
         onTime);
 }
 
+Submission rehydrateSubmission(
+    SubmissionId id,
+    AssignmentId assignmentId,
+    StudentId studentId,
+    FileReference fileReference,
+    SubmittedAt submittedAt,
+    bool isOnTime) {
+    return Submission(
+        std::move(id),
+        std::move(assignmentId),
+        std::move(studentId),
+        std::move(fileReference),
+        submittedAt,
+        isOnTime);
+}
+
 Submission::Submission(
     SubmissionId id,
     AssignmentId assignmentId,
