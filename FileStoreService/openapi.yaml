@@ -1,0 +1,294 @@
+openapi: 3.0.3
+info:
+  title: ФизBuild — FileStoreService API
+  description: >
+    Microservice responsible for managing homework/lab assignments, storing
+    student submission metadata in SQLite, persisting uploaded source archives,
+    and triggering synchronous analysis.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8081
+    description: Local FileStoreService instance
+
+tags:
+  - name: System
+    description: Service health checks
+  - name: Assignments
+    description: Homework and lab assignment management
+  - name: Submissions
+    description: Student homework uploads and submission history
+
+paths:
+  /api/health:
+    get:
+      tags: [System]
+      summary: Health check
+      responses:
+        "200":
+          description: Service is running
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: FileStoreService
+
+  /api/assignments:
+    get:
+      tags: [Assignments]
+      summary: List all assignments
+      responses:
+        "200":
+          description: List of assignments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Assignment"
+
+    post:
+      tags: [Assignments]
+      summary: Create a new assignment (Teacher)
+      parameters:
+        - $ref: "#/components/parameters/TeacherPassphraseHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAssignmentRequest"
+      responses:
+        "201":
+          description: Assignment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+        "400":
+          description: Invalid payload, past dueDate, or unsupported buildSystem
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Invalid teacher passphrase
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/assignments/{assignmentId}/submissions:
+    post:
+      tags: [Submissions]
+      summary: Submit homework archive (Student)
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "550e8400-e29b-41d4-a716-446655440000"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - studentId
+                - file
+              properties:
+                studentId:
+                  type: string
+                  description: Unique student identifier
+                  example: "ivanov_ii_b05"
+                file:
+                  type: string
+                  format: binary
+                  description: Source archive (.zip / .tar.gz) or source file
+      responses:
+        "201":
+          description: Submission stored and analysis triggered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Submission"
+        "400":
+          description: Empty file or missing form fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Assignment not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: FileAnalyzeService unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    get:
+      tags: [Submissions]
+      summary: List all submissions for an assignment (Teacher)
+      parameters:
+        - $ref: "#/components/parameters/TeacherPassphraseHeader"
+        - name: assignmentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Submissions for the specified assignment
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Submission"
+        "401":
+          description: Invalid teacher passphrase
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Assignment not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/students/{studentId}/submissions:
+    get:
+      tags: [Submissions]
+      summary: List all submissions by a student
+      parameters:
+        - name: studentId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "ivanov_ii_b05"
+      responses:
+        "200":
+          description: Student submission history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Submission"
+        "400":
+          description: Invalid studentId
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  parameters:
+    TeacherPassphraseHeader:
+      name: X-Teacher-Passphrase
+      in: header
+      required: true
+      description: Pre-configured teacher secret passphrase (default is secret-teacher-pass)
+      schema:
+        type: string
+        default: "secret-teacher-pass"
+
+  schemas:
+    CreateAssignmentRequest:
+      type: object
+      required:
+        - name
+        - dueDate
+        - buildSystem
+      properties:
+        name:
+          type: string
+          example: "Lab 2: CMake & REST Microservices"
+        dueDate:
+          type: string
+          format: date-time
+          description: Future ISO-8601 UTC timestamp
+          example: "2026-12-31T23:59:59Z"
+        buildSystem:
+          type: string
+          enum: [CMake, Meson]
+          example: "CMake"
+
+    Assignment:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        name:
+          type: string
+          example: "Lab 2: CMake & REST Microservices"
+        dueDate:
+          type: string
+          format: date-time
+          example: "2026-12-31T23:59:59Z"
+        buildSystem:
+          type: string
+          enum: [CMake, Meson]
+          example: "CMake"
+
+    AnalysisSummary:
+      type: object
+      properties:
+        triggered:
+          type: boolean
+          example: false
+        status:
+          type: string
+          example: "skipped"
+        message:
+          type: string
+          example: "NoOpAnalysisTrigger active for submission ..."
+
+    Submission:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+        assignmentId:
+          type: string
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        studentId:
+          type: string
+          example: "ivanov_ii_b05"
+        fileReference:
+          type: string
+          example: "7c9e6679-7425-40de-944b-e07fc1f90ae7_solution.zip"
+        submittedAt:
+          type: string
+          format: date-time
+          example: "2026-12-14T13:30:00Z"
+        isOnTime:
+          type: boolean
+          example: true
+        analysis:
+          $ref: "#/components/schemas/AnalysisSummary"
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          example: "Invalid teacher passphrase"
