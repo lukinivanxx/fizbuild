@@ -4,3 +4,4 @@ HANDOFF.md
 .vscode/
 readme.md
 data/
+log_export.sh
