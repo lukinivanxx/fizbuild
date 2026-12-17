@@ -75,4 +75,21 @@ BuildReport createBuildReport(
 BuildReport rehydrateBuildReport(
     ReportId id,
     SubmissionId submissionId,
-    BuildSystem buildSystem
+    BuildSystem buildSystem,
+    bool passed,
+    std::string details,
+    AnalyzedAt analyzedAt,
+    bool overridden,
+    std::optional<std::string> overrideComment,
+    std::optional<OverriddenAt> overriddenAt) {
+    return BuildReport(
+        std::move(id),
+        std::move(submissionId),
+        buildSystem,
+        passed,
+        std::move(details),
+        analyzedAt,
+        overridden,
+        std::move(overrideComment),
+        overriddenAt);
+}
