@@ -1,0 +1,327 @@
+openapi: 3.0.3
+info:
+  title: FizBuild - Microservice API Gateway
+  version: 1.0.0
+  description: >
+    Unified REST API routed through Nginx API Gateway (port 8080) to
+    FileStoreService (port 8081) and FileAnalyzeService (port 8082).
+servers:
+  - url: /
+    description: Current Origin (Nginx API Gateway on port 8080)
+
+components:
+  securitySchemes:
+    TeacherPassphrase:
+      type: apiKey
+      in: header
+      name: X-Teacher-Passphrase
+      description: "Teacher passphrase (default: secret-teacher-pass)"
+
+  schemas:
+    Assignment:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        dueDate:
+          type: string
+          format: date-time
+        buildSystem:
+          type: string
+          enum: [CMake, Meson]
+
+    SubmissionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        assignmentId:
+          type: string
+        studentId:
+          type: string
+        fileReference:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        isOnTime:
+          type: boolean
+        analysis:
+          type: object
+          properties:
+            triggered:
+              type: boolean
+            status:
+              type: string
+              enum: [passed, failed, skipped]
+            message:
+              type: string
+
+    BuildReport:
+      type: object
+      properties:
+        id:
+          type: string
+        submissionId:
+          type: string
+        buildSystem:
+          type: string
+          enum: [CMake, Meson]
+        passed:
+          type: boolean
+        details:
+          type: string
+        analyzedAt:
+          type: string
+          format: date-time
+        overridden:
+          type: boolean
+        overrideComment:
+          type: string
+          nullable: true
+        overriddenAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+
+paths:
+  /health:
+    get:
+      tags: [Gateway & Health]
+      summary: Nginx API Gateway health check
+      responses:
+        "200":
+          description: Gateway healthy
+
+  /api/health:
+    get:
+      tags: [Gateway & Health]
+      summary: FileStoreService health check
+      responses:
+        "200":
+          description: FileStoreService healthy
+
+  /api/analyze/health:
+    get:
+      tags: [Gateway & Health]
+      summary: FileAnalyzeService health check (via gateway)
+      responses:
+        "200":
+          description: FileAnalyzeService healthy
+
+  /api/assignments:
+    get:
+      tags: [Assignments (FileStoreService)]
+      summary: List all homework assignments
+      responses:
+        "200":
+          description: List of assignments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Assignment"
+    post:
+      tags: [Assignments (FileStoreService)]
+      summary: Create a new homework assignment (Teacher)
+      security:
+        - TeacherPassphrase: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, dueDate, buildSystem]
+              properties:
+                name:
+                  type: string
+                  example: "Lab 1: CMake Basics"
+                dueDate:
+                  type: string
+                  format: date-time
+                  example: "2026-12-31T23:59:59Z"
+                buildSystem:
+                  type: string
+                  enum: [CMake, Meson]
+                  example: "CMake"
+      responses:
+        "201":
+          description: Assignment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Invalid teacher passphrase
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/assignments/{assignmentId}/submissions:
+    post:
+      tags: [Submissions (FileStoreService)]
+      summary: Submit homework archive (.zip, .tar.gz, .tar, or .cpp)
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [studentId, file]
+              properties:
+                studentId:
+                  type: string
+                  example: "stud-101"
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Submission stored and analyzed synchronously
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmissionResponse"
+        "404":
+          description: Assignment not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: FileAnalyzeService unavailable (compensating rollback executed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    get:
+      tags: [Submissions (FileStoreService)]
+      summary: List all submissions for an assignment (Teacher)
+      security:
+        - TeacherPassphrase: []
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of submissions
+        "401":
+          description: Invalid teacher passphrase
+        "404":
+          description: Assignment not found
+
+  /api/students/{studentId}/submissions:
+    get:
+      tags: [Submissions (FileStoreService)]
+      summary: List all submissions by a student
+      parameters:
+        - name: studentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Student submission history
+
+  /api/submissions/{submissionId}/report:
+    get:
+      tags: [Build Reports (FileAnalyzeService)]
+      summary: Get automated build report for a submission
+      parameters:
+        - name: submissionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Build report details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BuildReport"
+        "404":
+          description: Build report not found
+
+  /api/submissions/{submissionId}/report/override:
+    patch:
+      tags: [Build Reports (FileAnalyzeService)]
+      summary: Manually override build pass/fail result (Teacher)
+      security:
+        - TeacherPassphrase: []
+      parameters:
+        - name: submissionId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [passed, comment]
+              properties:
+                passed:
+                  type: boolean
+                  example: true
+                comment:
+                  type: string
+                  example: "Accepted after oral defense"
+      responses:
+        "200":
+          description: Build report updated with manual override
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BuildReport"
+        "401":
+          description: Invalid teacher passphrase
+        "404":
+          description: Build report not found
+
+  /api/reports:
+    get:
+      tags: [Build Reports (FileAnalyzeService)]
+      summary: List all build reports across submissions (Teacher)
+      security:
+        - TeacherPassphrase: []
+      responses:
+        "200":
+          description: List of all build reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BuildReport"
+        "401":
+          description: Invalid teacher passphrase
