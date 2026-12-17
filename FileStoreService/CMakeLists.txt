@@ -37,6 +37,7 @@ add_executable(FileStoreService
     application/use_cases/SubmitHomeworkUseCase.cpp
 
     # Infrastructure
+    infrastructure/analysis/HttpAnalysisTrigger.cpp
     infrastructure/analysis/NoOpAnalysisTrigger.cpp
     infrastructure/auth/ConfigPassphraseValidator.cpp
     infrastructure/id/RandomIdGenerator.cpp

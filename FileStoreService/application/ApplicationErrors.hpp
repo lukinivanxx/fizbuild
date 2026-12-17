@@ -21,3 +21,4 @@ public:
     explicit AnalysisServiceUnavailableError(const std::string& details)
         : std::runtime_error("File analysis service error: " + details) {}
 };
+

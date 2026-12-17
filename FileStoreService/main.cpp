@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <httplib.h>
 #include <iostream>
+#include <memory>
 #include <string>
 
 #include "application/use_cases/CreateAssignmentUseCase.hpp"
@@ -9,6 +10,7 @@
 #include "application/use_cases/GetStudentSubmissionsUseCase.hpp"
 #include "application/use_cases/ListAssignmentsUseCase.hpp"
 #include "application/use_cases/SubmitHomeworkUseCase.hpp"
+#include "infrastructure/analysis/HttpAnalysisTrigger.hpp"
 #include "infrastructure/analysis/NoOpAnalysisTrigger.hpp"
 #include "infrastructure/auth/ConfigPassphraseValidator.hpp"
 #include "infrastructure/id/RandomIdGenerator.hpp"
@@ -35,6 +37,9 @@ int main() {
         const std::string dbPath = getEnvOrDefault("FILESTORE_DB_PATH", "./data/filestore.db");
         const std::string storageDir = getEnvOrDefault("FILESTORE_STORAGE_DIR", "./data/artifacts");
         const std::string teacherPassphrase = getEnvOrDefault("TEACHER_PASSPHRASE", "secret-teacher-pass");
+        const std::string analyzeHost = getEnvOrDefault("FILEANALYZE_HOST", "127.0.0.1");
+        const int analyzePort = std::stoi(getEnvOrDefault("FILEANALYZE_PORT", "8082"));
+        const bool useNoOp = getEnvOrDefault("USE_NOOP_ANALYSIS", "0") == "1";
 
         // Ensure database parent directory exists
         std::filesystem::path dbFile(dbPath);
@@ -50,7 +55,16 @@ int main() {
         RandomIdGenerator idGenerator;
         LocalVolumeFileStorage fileStorage(storageDir, idGenerator);
         ConfigPassphraseValidator passphraseValidator(teacherPassphrase);
-        NoOpAnalysisTrigger analysisTrigger;
+
+        std::unique_ptr<IAnalysisTrigger> analysisTrigger;
+        if (useNoOp) {
+            analysisTrigger = std::make_unique<NoOpAnalysisTrigger>();
+        } else {
+            analysisTrigger = std::make_unique<HttpAnalysisTrigger>(
+                analyzeHost,
+                analyzePort,
+                storageDir);
+        }
 
         // 2. Application Layer (Use Cases)
         CreateAssignmentUseCase createAssignmentUseCase(
@@ -63,7 +77,7 @@ int main() {
             submissionRepo,
             fileStorage,
             idGenerator,
-            analysisTrigger);
+            *analysisTrigger);
         GetStudentSubmissionsUseCase getStudentSubmissionsUseCase(submissionRepo);
         GetAssignmentSubmissionsUseCase getAssignmentSubmissionsUseCase(
             assignmentRepo,
@@ -100,8 +114,9 @@ int main() {
         submissionController.registerRoutes(server);
 
         std::cout << "FileStoreService listening on http://" << host << ":" << port << "\n"
-                  << "  SQLite DB:    " << dbPath << "\n"
-                  << "  Storage Dir:  " << storageDir << "\n";
+                  << "  SQLite DB:       " << dbPath << "\n"
+                  << "  Storage Dir:     " << storageDir << "\n"
+                  << "  Analyze Target:  " << (useNoOp ? "NoOp" : ("http://" + analyzeHost + ":" + std::to_string(analyzePort))) << "\n";
 
         if (!server.listen(host, port)) {
             std::cerr << "Error: Failed to bind to " << host << ":" << port << "\n";
