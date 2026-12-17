@@ -184,9 +184,9 @@ echo "=== 7. Testing FileAnalyzeService Outage & Rollback (502 Bad Gateway) ==="
 ARTIFACTS_DIR="$ROOT_DIR/FileStoreService/data/artifacts"
 BEFORE_COUNT=$(find "$ARTIFACTS_DIR" -maxdepth 1 -type f 2>/dev/null | wc -l)
 
-ANALYZE_PID=$(pgrep -f "FileAnalyzeService" | head -n1 || true)
-if [ -n "$ANALYZE_PID" ]; then
-    kill "$ANALYZE_PID"
+ANALYZE_PIDS=$(pgrep -f "build/FileAnalyzeService" || true)
+if [ -n "$ANALYZE_PIDS" ]; then
+    kill $ANALYZE_PIDS
     sleep 1
 
     OUTAGE_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$STORE_URL/api/assignments/$CMAKE_ID/submissions" \
